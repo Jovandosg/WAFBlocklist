@@ -1,0 +1,73 @@
+flowchart LR
+    U[Usuário autenticado<br/>OIDC / Cognito / IdP corporativo]
+    CF[CloudFront<br/>distribuição única]
+    S3[(S3 privado<br/>React + OAC)]
+    ALB[ALB existente<br/>HTTPS + regra /api/*]
+    API[Lambda API HTTP<br/>FastAPI + Mangum<br/>alias live]
+
+    U --> CF
+    CF -->|/*| S3
+    CF -->|/api/*| ALB
+    ALB --> API
+
+    subgraph HTTP[Fluxo HTTP curto]
+      LOOKUP[lookup / health / leitura]
+      PLAN[plan-submit<br/>criar plano]
+      APPROVE[aprovação explícita<br/>ator diferente]
+    end
+    API --> LOOKUP
+    API --> PLAN
+    API --> APPROVE
+
+    subgraph STATE[Estado e orquestração]
+      DDB[(DynamoDB<br/>estado + auditoria)]
+      SQS[SQS collection<br/>+ DLQ]
+      SFN[Step Functions<br/>Map / retry / Choice]
+    end
+    PLAN -->|request_id / plan_id| DDB
+    PLAN --> SQS
+    SQS --> SFN
+    APPROVE -->|APPROVED| SFN
+
+    subgraph READ[Consulta cross-account read-only]
+      COLLECT[Lambda collect-account<br/>uma execução por conta]
+      STS_R[STS AssumeRole<br/>SourceIdentity]
+      TARGET_R[Contas AWS alvo<br/>WAFv2 / CloudFront somente leitura]
+    end
+    SFN --> COLLECT
+    COLLECT --> STS_R
+    STS_R --> TARGET_R
+    TARGET_R --> DDB
+
+    subgraph WRITE[Execução controlada de bloqueio]
+      EXEC[Lambda execute-approved<br/>dry-run por padrão]
+      STS_W[STS AssumeRole<br/>role de escrita separada]
+      TARGET_W[WAFv2 / CloudFront<br/>alteração após aprovação]
+    end
+    SFN -->|somente plano aprovado| EXEC
+    EXEC --> STS_W
+    STS_W --> TARGET_W
+    TARGET_W --> DDB
+
+    subgraph AUDIT[Observabilidade e evidência]
+      CW[CloudWatch Logs<br/>logs estruturados]
+      CT[CloudTrail<br/>API AWS efetiva]
+      AL[ALB / CloudFront<br/>access logs]
+    end
+    API -.-> CW
+    COLLECT -.-> CW
+    EXEC -.-> CW
+    STS_W -.-> CT
+    TARGET_W -.-> CT
+    CF -.-> AL
+    ALB -.-> AL
+
+    classDef edge fill:#102a43,stroke:#6cb7ff,color:#ffffff;
+    classDef storage fill:#173f5f,stroke:#65d6ad,color:#ffffff;
+    classDef safety fill:#563d1c,stroke:#ffca62,color:#ffffff;
+    classDef audit fill:#3b285c,stroke:#d3a7ff,color:#ffffff;
+    class CF,ALB,API,LOOKUP,PLAN,APPROVE edge;
+    class S3,DDB,SQS,SFN storage;
+    class COLLECT,STS_R,TARGET_R safety;
+    class EXEC,STS_W,TARGET_W safety;
+    class CW,CT,AL audit;
