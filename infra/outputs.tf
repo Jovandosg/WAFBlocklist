@@ -1,11 +1,16 @@
-output "api_gateway_url" {
-  description = "Public URL of the HTTP API."
-  value       = module.api_gateway.api_endpoint
+output "alb_listener_rule_arn" {
+  description = "Regra /api/* instalada no listener ALB existente."
+  value       = var.existing_alb_listener_arn == "" ? null : module.alb_lambda[0].listener_rule_arn
 }
 
-output "api_gateway_id" {
-  description = "HTTP API identifier."
-  value       = module.api_gateway.api_id
+output "frontend_distribution_domain_name" {
+  description = "Domínio CloudFront do frontend privado."
+  value       = var.enable_frontend_cloudfront ? module.frontend[0].distribution_domain_name : null
+}
+
+output "frontend_bucket_name" {
+  description = "Bucket privado que recebe o build React."
+  value       = var.enable_frontend_cloudfront ? module.frontend[0].bucket_name : null
 }
 
 output "lambda_function_name" {

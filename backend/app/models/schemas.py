@@ -226,3 +226,11 @@ class ChangePlan(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     distributions: list[Distribution] = Field(default_factory=list)
     note: str = "Nenhuma alteração foi aplicada. Este boilerplate opera somente em DRY-RUN."
+    request_id: str | None = None
+    requested_by: dict[str, str | None] | None = None
+    approved_by: dict[str, str | None] | None = None
+    approved_at: datetime | None = None
+
+
+class ApprovalRequest(BaseModel):
+    reason: str = Field(min_length=8, max_length=500)

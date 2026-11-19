@@ -20,7 +20,7 @@
 - [x] Indica claramente que nenhuma alteração real será aplicada.
 - [x] Existe uma etapa de revisão antes da criação do plano final.
 
-## API e extensibilidade — boilerplate concluído
+## API, auditoria e extensibilidade — concluído
 
 - [x] Existe health check.
 - [x] Existe API para contas mockadas, validação e criação/consulta de planos.
@@ -34,8 +34,11 @@
 - [x] O usuário pode consultar o alvo nas contas selecionadas e visualizar, por conta, se ele foi encontrado em IP Sets, regra de domínios da Web ACL ou associações CloudFront.
 - [x] A primeira etapa da aplicação solicita o IP ou URL antes de qualquer seleção de contas e consulta automaticamente todas as contas conectadas.
 
-- [ ] Substituir o adapter mockado por integração boto3 com STS, WAFv2 e CloudFront.
-- [ ] Persistir planos, auditoria e aprovações em banco.
-- [ ] Adicionar autenticação corporativa e RBAC.
-- [ ] Mover execução para fila assíncrona e implementar aprovação.
-- [ ] Revalidar `LockToken` antes de aplicar alterações reais.
+- [x] Registrar `request_id`, ator, motivo, aprovação e eventos no DynamoDB quando `AUDIT_TABLE_NAME` estiver configurado; em desenvolvimento, manter os eventos em memória e no log estruturado.
+- [x] Adicionar endpoint de aprovação separada e impedir que o solicitante aprove o próprio plano.
+- [x] Adicionar composição Terraform para S3 privado + CloudFront OAC, ALB existente → Lambda, DynamoDB, SQS/DLQ e Step Functions.
+- [x] Criar handlers Lambda separados para submissão, planejamento, coleta e execução protegida.
+- [ ] Substituir o adapter mockado por integração boto3 completa com workers assíncronos por conta usando STS, WAFv2 e CloudFront.
+- [ ] Integrar o ALB a um provedor OIDC/Cognito real e validar claims/grupos no backend.
+- [ ] Implementar a aplicação mutável real somente após revisão da role de escrita, segregação de funções e alarmes.
+- [ ] Revalidar `LockToken` antes de qualquer alteração real.

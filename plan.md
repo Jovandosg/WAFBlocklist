@@ -1,15 +1,16 @@
-# Plano técnico — CloudFront WAF Blocklist
+# Plano técnico — CloudFront WAF Blocklist com ALB
 
 ## Objetivo
 
-Criar um boilerplate full-stack para planejar bloqueios no AWS CloudFront/WAFv2 sem executar alterações reais. A primeira versão usa dados mockados e implementa o fluxo seguro: preenchimento → validação → simulação DRY-RUN → revisão.
+Evoluir o boilerplate para uma arquitetura operável com frontend S3/CloudFront, API em Lambda atrás de ALB existente, consulta cross-account assíncrona e fluxo de bloqueio separado, aprovado e auditado. A execução mutável permanece desabilitada até a role de escrita ser validada.
 
 ## Abordagem
 
 - Frontend: React + TypeScript + Vite, com componentes por etapa e formulário controlado.
 - Backend: FastAPI + Pydantic, com endpoints de health check, contas, validação e planos de mudança.
 - Integração AWS: contratos e adapter separado em `backend/app/integrations/aws/`, inicialmente mockado.
-- Execução: apenas planejamento nesta etapa; aplicação real ficará explicitamente fora do boilerplate.
+- Infraestrutura: S3 privado + CloudFront OAC, regra `/api/*` no ALB existente, target group Lambda, DynamoDB de auditoria, SQS/DLQ e Step Functions.
+- Execução: criação de plano, aprovação segregada e executor separado; o handler mutável permanece protegido em `dry-run`.
 - Comunicação: frontend consome `/api/v1/*`; durante desenvolvimento o Vite faz proxy para FastAPI.
 
 ## Estrutura
@@ -46,6 +47,7 @@ Console de segurança editorial: uma ferramenta interna que combina a precisão 
 2. Estado sempre visível: modo DRY-RUN, conta selecionada e etapa atual.
 3. Densidade controlada: formulários objetivos, resumos curtos e espaço para revisão.
 4. Ações potencialmente perigosas são visualmente contidas e nunca aparecem como padrão.
+5. Toda ação possui `request_id`, ator autenticado e evento de auditoria correlacionável com CloudTrail.
 
 ### Cor
 

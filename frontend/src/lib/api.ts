@@ -80,6 +80,22 @@ export interface ChangePlan {
   warnings: string[];
   distributions: Distribution[];
   note: string;
+  request_id?: string | null;
+  requested_by?: { actor_id: string; email?: string | null } | null;
+  approved_by?: { actor_id: string; email?: string | null } | null;
+  approved_at?: string | null;
+}
+
+export interface AuditEvent {
+  event_id: string;
+  event_type: string;
+  request_id: string;
+  created_at: string;
+  actor_id: string;
+  actor_email?: string | null;
+  plan_id?: string;
+  status?: string;
+  account_id?: string;
 }
 
 const API_PREFIX = "/api/v1";
@@ -137,4 +153,16 @@ export async function createPlan(payload: ChangePlanRequest): Promise<ChangePlan
 
 export async function getHealth(): Promise<{ status: string; mode: string }> {
   return request<{ status: string; mode: string }>("/health");
+}
+
+export async function approvePlan(planId: string, reason: string): Promise<ChangePlan> {
+  return request<ChangePlan>(`/plans/${planId}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export async function getPlanAudit(planId: string): Promise<AuditEvent[]> {
+  const response = await request<{ items: AuditEvent[] }>(`/plans/${planId}/audit`);
+  return response.items;
 }

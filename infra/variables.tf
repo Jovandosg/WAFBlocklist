@@ -99,3 +99,51 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "existing_alb_listener_arn" {
+  description = "ARN do listener HTTPS do ALB existente; vazio desabilita a regra até o ARN ser informado."
+  type        = string
+  default     = ""
+}
+
+variable "existing_alb_dns_name" {
+  description = "DNS do ALB existente usado como origin /api no CloudFront."
+  type        = string
+  default     = ""
+}
+
+variable "alb_listener_rule_priority" {
+  description = "Prioridade livre da regra /api/* no listener existente."
+  type        = number
+  default     = 100
+}
+
+variable "enable_frontend_cloudfront" {
+  description = "Provisiona bucket S3 privado e distribuição CloudFront para o frontend."
+  type        = bool
+  default     = false
+}
+
+variable "frontend_source_path" {
+  description = "Diretório local do build React a ser enviado ao S3."
+  type        = string
+  default     = "../frontend/dist"
+}
+
+variable "require_auth" {
+  description = "Exige identidade OIDC encaminhada pelo ALB antes de criar/aprovar planos."
+  type        = bool
+  default     = true
+}
+
+variable "execution_mode" {
+  description = "Modo do executor; mantenha dry-run até a role de escrita ser revisada."
+  type        = string
+  default     = "dry-run"
+}
+
+variable "workflow_lambda_timeout_seconds" {
+  description = "Timeout das Lambdas de workflow assíncrono."
+  type        = number
+  default     = 60
+}

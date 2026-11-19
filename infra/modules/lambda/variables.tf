@@ -47,3 +47,9 @@ variable "log_retention_days" {
   description = "CloudWatch log retention in days."
   type        = number
 }
+
+variable "audit_table_name" {
+  description = "Nome da tabela DynamoDB de auditoria."
+  type        = string
+  default     = ""
+}

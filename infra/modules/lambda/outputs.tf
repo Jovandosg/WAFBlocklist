@@ -4,8 +4,18 @@ output "function_name" {
 }
 
 output "invoke_arn" {
-  description = "Lambda invocation ARN for API Gateway integration."
+  description = "Lambda invocation ARN."
   value       = aws_lambda_function.api.invoke_arn
+}
+
+output "alias_arn" {
+  description = "ARN do alias live registrado no ALB."
+  value       = aws_lambda_alias.live.arn
+}
+
+output "alias_name" {
+  description = "Nome do alias live."
+  value       = aws_lambda_alias.live.name
 }
 
 output "execution_role_arn" {

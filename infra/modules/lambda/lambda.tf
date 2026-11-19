@@ -8,6 +8,7 @@ resource "aws_lambda_function" "api" {
   role          = aws_iam_role.lambda_execution.arn
   handler       = "backend.handler.handler"
   runtime       = "python3.12"
+  publish       = true
 
   filename         = var.lambda_package_path
   source_code_hash = filebase64sha256(var.lambda_package_path)
@@ -24,6 +25,9 @@ resource "aws_lambda_function" "api" {
       AWS_MASTER_ACCOUNT_ID = var.master_account_id
       AWS_ROLE_NAME         = var.target_role_name
       USE_MOCK_AWS          = var.master_account_id == "" ? "true" : "false"
+      AUDIT_TABLE_NAME      = var.audit_table_name
+      REQUIRE_AUTH          = "true"
+      EXECUTION_MODE        = "dry-run"
     }
   }
 
@@ -38,4 +42,10 @@ resource "aws_lambda_function" "api" {
     aws_cloudwatch_log_group.lambda,
     aws_iam_role_policy.lambda_execution
   ]
+}
+
+resource "aws_lambda_alias" "live" {
+  name             = "live"
+  function_name    = aws_lambda_function.api.function_name
+  function_version = aws_lambda_function.api.version
 }

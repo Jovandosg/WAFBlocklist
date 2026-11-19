@@ -84,7 +84,7 @@ A suíte cobre a normalização unitária de IPv4, IPv6, CIDR e URL/domínio, o 
 
 ## Provisionamento AWS com Terraform
 
-O diretório [`infra/`](infra/) provisiona a API FastAPI como Lambda Python 3.12 atrás de um API Gateway HTTP API, com IAM, CloudWatch Logs, CORS, throttling e empacotamento reproduzível das dependências. Consulte [`infra/README.md`](infra/README.md) para o fluxo completo de `build`, `terraform init`, `plan` e `apply`.
+O diretório [`infra/`](infra/) provisiona a API FastAPI como Lambda Python 3.12 atrás de um **ALB existente**, além de tabela DynamoDB de auditoria, filas SQS, Step Functions e, opcionalmente, frontend React em S3 privado servido pelo CloudFront com OAC. Consulte [`infra/README.md`](infra/README.md) para o fluxo completo de `build`, `terraform init`, `plan` e `apply`.
 
 ```bash
 cp infra/terraform.tfvars.example infra/terraform.tfvars
@@ -93,4 +93,14 @@ terraform -chdir=infra init
 terraform -chdir=infra plan
 ```
 
-Para a arquitetura e as políticas cross-account, consulte [`docs/terraform-infrastructure-strategy.md`](docs/terraform-infrastructure-strategy.md) e [`docs/iam-cross-account-security.md`](docs/iam-cross-account-security.md).
+Para a arquitetura e as políticas cross-account, consulte [`docs/terraform-infrastructure-strategy.md`](docs/terraform-infrastructure-strategy.md), [`docs/architecture-s3-alb-lambda-options.md`](docs/architecture-s3-alb-lambda-options.md) e [`docs/iam-cross-account-security.md`](docs/iam-cross-account-security.md).
+
+## Arquitetura atual
+
+- Frontend: S3 privado + CloudFront OAC; o comportamento `/api/*` pode usar o ALB existente como origin HTTPS.
+- API curta: ALB `/api/*` → target group Lambda → FastAPI/Mangum.
+- Consulta multi-conta: `request_id` + DynamoDB + Step Functions/SQS, com worker read-only por conta.
+- Bloqueio: plano separado, aprovação explícita, auditoria de ator e executor mutável fora do endpoint público. O executor permanece `dry-run` até a role de escrita ser validada.
+- Auditoria: eventos estruturados no DynamoDB, logs operacionais no CloudWatch e chamadas efetivas AWS rastreáveis pelo CloudTrail/STS `SourceIdentity`.
+
+O ALB deve autenticar o usuário por OIDC/Cognito ou por um mecanismo corporativo equivalente. Em produção, defina `REQUIRE_AUTH=true`; a API registra os headers de identidade encaminhados pelo ALB e não aceita o usuário informado pelo frontend como prova de autoria.

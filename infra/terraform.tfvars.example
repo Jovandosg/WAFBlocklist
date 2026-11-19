@@ -11,3 +11,18 @@ lambda_timeout_seconds = 60
 lambda_memory_size = 512
 lambda_reserved_concurrency = 10
 log_retention_days = 30
+
+# ALB existente: informe o ARN do listener HTTPS e a prioridade livre.
+existing_alb_listener_arn  = ""
+existing_alb_dns_name      = ""
+alb_listener_rule_priority = 100
+
+# Ative após gerar frontend/dist e confirmar o DNS/certificado do ALB.
+enable_frontend_cloudfront = false
+frontend_source_path        = "../frontend/dist"
+
+# O executor permanece bloqueado até a role de escrita e o fluxo de aprovação
+# serem validados em cada conta alvo.
+require_auth                  = true
+execution_mode                = "dry-run"
+workflow_lambda_timeout_seconds = 60

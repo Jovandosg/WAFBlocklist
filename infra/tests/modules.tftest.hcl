@@ -108,35 +108,35 @@ run "reject_wrong_management_account" {
   expect_failures = [aws_lambda_function.api]
 }
 
-run "api_integration" {
+run "alb_lambda_integration" {
   command = plan
 
   module {
-    source = "./modules/api_gateway"
+    source = "./modules/alb_lambda"
   }
 
   variables {
     name_prefix            = "wafblocklist-dev"
-    cors_origins           = "https://example.com, http://localhost:3000"
-    log_retention_days     = 30
-    lambda_timeout_seconds = 60
+    listener_arn           = "arn:aws:elasticloadbalancing:us-east-1:588361999793:listener/app/existing/abc/def"
+    listener_rule_priority = 100
     lambda_function_name   = "wafblocklist-dev-api"
-    lambda_invoke_arn      = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:588361999793:function:wafblocklist-dev-api/invocations"
+    lambda_alias_arn       = "arn:aws:lambda:us-east-1:588361999793:function:wafblocklist-dev-api:live"
+    lambda_qualifier       = "live"
   }
 
   assert {
-    condition     = aws_apigatewayv2_integration.lambda.timeout_milliseconds == 30000
-    error_message = "The API integration timeout must remain capped at 30 seconds."
+    condition     = aws_lb_target_group.api.target_type == "lambda"
+    error_message = "The existing ALB must use a Lambda target group."
   }
 
   assert {
-    condition     = toset(aws_apigatewayv2_api.http.cors_configuration[0].allow_origins) == toset(["https://example.com", "http://localhost:3000"])
-    error_message = "API CORS origins must be split and trimmed."
+    condition     = contains(flatten([for condition in aws_lb_listener_rule.api.condition : [for pattern in condition.path_pattern : pattern.values]]), "/api/*")
+    error_message = "The existing ALB must route /api/* to the Lambda target group."
   }
 
   assert {
-    condition     = aws_lambda_permission.api_gateway.function_name == "wafblocklist-dev-api"
-    error_message = "API Gateway must invoke the configured Lambda function."
+    condition     = aws_lambda_permission.alb.source_account == "588361999793"
+    error_message = "ALB Lambda permission must be restricted to the source account."
   }
 }
 

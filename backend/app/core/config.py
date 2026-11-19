@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     aws_role_name: str = "wafblocklist-readonly-query"
     aws_region: str = "us-east-1"
     use_mock_aws: bool | None = None
+    audit_table_name: str = ""
+    require_auth: bool = False
+    execution_mode: str = "dry-run"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

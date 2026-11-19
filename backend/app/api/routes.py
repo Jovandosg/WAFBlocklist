@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
-from backend.app.models.schemas import AWS_WAF_REGIONS, ChangePlan, ChangePlanRequest, TargetLookupRequest, TargetLookupResponse, TargetQueryRequest, TargetQueryResponse, normalize_target
+from backend.app.models.schemas import ApprovalRequest, AWS_WAF_REGIONS, ChangePlan, ChangePlanRequest, TargetLookupRequest, TargetLookupResponse, TargetQueryRequest, TargetQueryResponse, normalize_target
+from backend.app.services.audit import audit_store, context_from_request
 from backend.app.services.plans import plan_service
 
 router = APIRouter()
@@ -48,9 +49,11 @@ def validate_request(request: ChangePlanRequest):
 
 
 @router.post("/plans", response_model=ChangePlan, status_code=201)
-def create_plan(request: ChangePlanRequest):
+def create_plan(request: ChangePlanRequest, http_request: Request):
     try:
-        return plan_service.create_plan(request)
+        return plan_service.create_plan(request, context_from_request(http_request))
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -61,3 +64,24 @@ def get_plan(plan_id: str):
     if plan is None:
         raise HTTPException(status_code=404, detail="Plano não encontrado")
     return plan
+
+
+@router.post("/plans/{plan_id}/approve", response_model=ChangePlan)
+def approve_plan(plan_id: str, request: ApprovalRequest, http_request: Request):
+    try:
+        plan = plan_service.approve_plan(plan_id, context_from_request(http_request), request.reason)
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Plano não encontrado")
+    return plan
+
+
+@router.get("/plans/{plan_id}/audit")
+def get_plan_audit(plan_id: str):
+    plan = plan_service.get_plan(plan_id)
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Plano não encontrado")
+    return {"items": audit_store.list_events(plan.request_id or plan_id)}

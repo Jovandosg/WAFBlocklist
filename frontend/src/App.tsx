@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { TextListField } from "./components/FormFields";
 import { ReviewPanel } from "./components/ReviewPanel";
-import { createPlan, getAccounts, lookupTarget, queryTarget, type Account, type ChangePlan, type ChangePlanRequest, type TargetLookup, type TargetQueryMatch, type TargetQueryResponse } from "./lib/api";
+import { approvePlan, createPlan, getAccounts, getPlanAudit, lookupTarget, queryTarget, type Account, type AuditEvent, type ChangePlan, type ChangePlanRequest, type TargetLookup, type TargetQueryMatch, type TargetQueryResponse } from "./lib/api";
 
 const emptyForm: ChangePlanRequest = {
   account_ids: [],
@@ -74,6 +74,9 @@ export default function App() {
   const [targetError, setTargetError] = useState("");
   const [queryResult, setQueryResult] = useState<TargetQueryResponse | null>(null);
   const [queryLoading, setQueryLoading] = useState(false);
+  const [approvalReason, setApprovalReason] = useState("");
+  const [approvalLoading, setApprovalLoading] = useState(false);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -221,11 +224,30 @@ export default function App() {
     try {
       const created = await createPlan(form);
       setPlan(created);
+      setAuditEvents(await getPlanAudit(created.id));
       setStep(2);
     } catch (requestError) {
       setError(extractError(requestError));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const approveCurrentPlan = async () => {
+    if (!plan || approvalReason.trim().length < 8) {
+      setError("Informe o motivo da aprovação com pelo menos 8 caracteres.");
+      return;
+    }
+    setApprovalLoading(true);
+    setError("");
+    try {
+      const approved = await approvePlan(plan.id, approvalReason);
+      setPlan(approved);
+      setAuditEvents(await getPlanAudit(approved.id));
+    } catch (requestError) {
+      setError(extractError(requestError));
+    } finally {
+      setApprovalLoading(false);
     }
   };
 
@@ -239,6 +261,8 @@ export default function App() {
     setTargetLookup(null);
     setTargetError("");
     setQueryResult(null);
+    setApprovalReason("");
+    setAuditEvents([]);
   };
 
   return (
@@ -309,7 +333,7 @@ export default function App() {
                 <div className="field-section reason-section"><label className="reason-label"><span className="eyebrow">Justificativa obrigatória</span><textarea className="reason-input" value={form.reason} onChange={(event) => updateReason(event.target.value)} placeholder="Ex.: Bloqueio solicitado pelo time de segurança após incidente INC-1234" rows={2} /><span className="character-count">{form.reason.length}/500</span></label></div>
               </div>}
 
-              {step === 2 && (plan ? <ReviewPanel plan={plan} /> : <div className="review-loading"><ClipboardCheck size={24} /><span>O plano será gerado ao confirmar a simulação.</span></div>)}
+              {step === 2 && (plan ? <><ReviewPanel plan={plan} /><section className="security-callout"><span className="callout-icon"><ClipboardCheck size={17} /></span><div><strong>{plan.status === "QUEUED" ? "Plano aprovado e enfileirado" : "Aprovação separada da execução"}</strong><p>{plan.status === "QUEUED" ? "A execução deve ocorrer pelo workflow protegido, nunca diretamente pelo navegador." : "O solicitante não deve aprovar o próprio plano. A identidade é registrada no backend."}</p>{plan.status === "READY_FOR_APPROVAL" && <><input className="reason-input" value={approvalReason} onChange={(event) => setApprovalReason(event.target.value)} placeholder="Motivo da aprovação" /><button type="button" className="button button-primary" onClick={() => void approveCurrentPlan()} disabled={approvalLoading}>{approvalLoading ? "Registrando..." : "Registrar aprovação"}</button></>}{auditEvents.length > 0 && <small>Eventos auditados: {auditEvents.length} · request_id: {plan.request_id || "local"}</small>}</div></section></> : <div className="review-loading"><ClipboardCheck size={24} /><span>O plano será gerado ao confirmar a simulação.</span></div>)}
 
               {error && <div className="form-error"><TriangleAlert size={17} /><span>{error}</span></div>}
 

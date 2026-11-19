@@ -70,6 +70,13 @@ data "aws_iam_policy_document" "lambda_execution" {
     actions   = ["sts:GetCallerIdentity"]
     resources = ["*"]
   }
+
+  statement {
+    sid       = "WriteAuditEvents"
+    effect    = "Allow"
+    actions   = ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query"]
+    resources = ["arn:aws:dynamodb:*:*:table/${var.audit_table_name}"]
+  }
 }
 
 resource "aws_iam_role_policy" "lambda_execution" {
