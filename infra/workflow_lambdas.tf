@@ -41,6 +41,7 @@ resource "aws_lambda_function" "workflow" {
       REQUIRE_AUTH          = tostring(var.require_auth)
       AWS_MASTER_ACCOUNT_ID = var.master_account_id
       AWS_ROLE_NAME         = var.target_role_name
+      AWS_EXECUTION_ROLE_NAME = var.execution_role_name
       USE_MOCK_AWS          = var.master_account_id == "" ? "true" : "false"
     }
   }

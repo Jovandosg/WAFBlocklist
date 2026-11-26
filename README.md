@@ -1,6 +1,6 @@
 # CloudFront WAF Blocklist
 
-Boilerplate inicial para planejar bloqueios de IP, ASN e domínio no AWS WAFv2/CloudFront. A versão atual é deliberadamente segura: usa contas e distribuições mockadas, gera apenas planos `DRY-RUN` e não executa mutações na AWS.
+Aplicação para consultar e planejar bloqueios de IP, ASN e domínio no AWS WAFv2/CloudFront. A consulta permanece read-only; o executor mutável fica em uma Lambda de workflow, exige plano aprovado por outra pessoa e continua em `DRY-RUN` por padrão.
 
 ## Pré-requisitos
 
@@ -44,13 +44,27 @@ A documentação interativa da API fica em `http://localhost:8000/docs`.
 - `POST /api/v1/plans` — cria plano DRY-RUN;
 - `GET /api/v1/plans/{plan_id}` — consulta plano em memória.
 
+## Execução WAF controlada
+
+`backend/app/integrations/aws/waf_blocklist.py` porta a lógica do script operacional
+para um executor isolado do adapter read-only. Ele normaliza IPv4/IPv6, ASNs e
+domínios (inclusive `.onion`), mantém os domínios estáveis em até oito Regex
+Pattern Sets, cria/atualiza o Rule Group `ccoe-blocklist-rg`, migra regras inline
+antigas da Web ACL e associa distribuições CloudFront somente quando solicitado.
+
+O caminho público cria e aprova planos, mas nunca chama mutações. A Lambda
+`execute_approved_handler` só aceita `status=QUEUED`, `approved=true` e atores
+distintos para solicitação e aprovação. Mesmo nesse caminho, a aplicação real só
+é permitida quando `EXECUTION_MODE=apply`; o valor padrão é `dry-run`. A role
+`AWS_EXECUTION_ROLE_NAME` é separada de `AWS_ROLE_NAME` e deve ser revisada com
+least privilege antes de habilitar apply. Distribuições que já possuem outro WAF
+continuam como decisão manual.
+
 ## Próximas etapas
 
-1. Substituir `mock_adapter.py` por um adapter boto3 com STS, WAFv2 e CloudFront.
-2. Persistir planos e auditoria em banco.
-3. Adicionar autenticação corporativa e RBAC.
-4. Mover execução para fila assíncrona e implementar aprovação.
-5. Revalidar `LockToken` antes de aplicar qualquer alteração.
+1. Criar/persistir o payload completo do plano no DynamoDB antes do Map do Step Functions.
+2. Revalidar `LockToken` imediatamente antes de cada mutação e adicionar alarmes/rollback operacional.
+3. Integrar autenticação corporativa OIDC/Cognito e validar claims/grupos no backend.
 
 Na interface, a primeira etapa **Consulta** possui o campo **Qual IP ou URL você quer localizar?**. O usuário informa um alvo e a aplicação consulta automaticamente todas as contas conectadas, sem exigir seleção manual de contas. Depois do resultado, o fluxo permite continuar para o plano de bloqueio. Exemplos aceitos:
 

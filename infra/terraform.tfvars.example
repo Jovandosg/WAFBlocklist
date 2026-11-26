@@ -6,6 +6,7 @@ project_name = "wafblocklist"
 master_account_id = "588361999793"
 
 target_role_name = "wafblocklist-readonly-query"
+execution_role_name = "OrganizationAccountAccessRole"
 cors_origins = "http://localhost:3000"
 lambda_timeout_seconds = 60
 lambda_memory_size = 512

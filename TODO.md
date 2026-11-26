@@ -38,7 +38,10 @@
 - [x] Adicionar endpoint de aprovação separada e impedir que o solicitante aprove o próprio plano.
 - [x] Adicionar composição Terraform para S3 privado + CloudFront OAC, ALB existente → Lambda, DynamoDB, SQS/DLQ e Step Functions.
 - [x] Criar handlers Lambda separados para submissão, planejamento, coleta e execução protegida.
-- [ ] Substituir o adapter mockado por integração boto3 completa com workers assíncronos por conta usando STS, WAFv2 e CloudFront.
+- [x] Adicionar executor boto3 separado para IP Sets, Regex Pattern Sets, Rule Group, migração da Web ACL e associação opcional de distribuições; manter o adapter público read-only.
+- [x] Bloquear execução sem aprovação explícita, exigir solicitante e aprovador distintos e manter `EXECUTION_MODE=dry-run` como padrão.
+- [x] Adicionar testes unitários de normalização, ASNs, `.onion`, empacotamento de regex, capacidade dos sets, regras WAF e gate de aprovação.
+- [ ] Persistir o payload completo do plano no DynamoDB antes do Map do Step Functions para execução em uma Lambda separada.
 - [ ] Integrar o ALB a um provedor OIDC/Cognito real e validar claims/grupos no backend.
-- [ ] Implementar a aplicação mutável real somente após revisão da role de escrita, segregação de funções e alarmes.
-- [ ] Revalidar `LockToken` antes de qualquer alteração real.
+- [ ] Habilitar a aplicação mutável real somente após revisão da role de escrita, segregação de funções e alarmes.
+- [ ] Revalidar `LockToken` imediatamente antes de cada alteração real.

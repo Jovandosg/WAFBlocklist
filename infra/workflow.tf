@@ -52,7 +52,7 @@ resource "aws_sfn_state_machine" "waf" {
     States = {
       CollectAccounts = { Type = "Map", ItemsPath = "$.accounts", Iterator = { StartAt = "Collect", States = { Collect = { Type = "Task", Resource = aws_lambda_function.workflow["collect_account"].arn, End = true } } }, Next = "AwaitApproval" },
       AwaitApproval   = { Type = "Choice", Choices = [{ Variable = "$.approved", BooleanEquals = true, Next = "ExecuteApproved" }], Default = "Rejected" },
-      ExecuteApproved = { Type = "Map", ItemsPath = "$.accounts", Iterator = { StartAt = "Execute", States = { Execute = { Type = "Task", Resource = aws_lambda_function.workflow["execute_approved"].arn, End = true } } }, Next = "Completed" },
+      ExecuteApproved = { Type = "Map", ItemsPath = "$.accounts", ItemSelector = { "account_id.$" = "$$.Map.Item.Value.id", "account_ids.$" = "$.account_ids", "request.$" = "$.request", "request_id.$" = "$.request_id", "plan_id.$" = "$.plan_id", "status.$" = "$.status", "approved.$" = "$.approved", "requested_by.$" = "$.requested_by", "approved_by.$" = "$.approved_by" }, Iterator = { StartAt = "Execute", States = { Execute = { Type = "Task", Resource = aws_lambda_function.workflow["execute_approved"].arn, End = true } } }, Next = "Completed" },
       Rejected        = { Type = "Fail", Error = "ApprovalRejected" },
       Completed       = { Type = "Succeed" }
     }

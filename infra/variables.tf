@@ -42,6 +42,12 @@ variable "target_role_name" {
   default     = "wafblocklist-readonly-query"
 }
 
+variable "execution_role_name" {
+  description = "Role name assumed only by the approved WAF execution workflow."
+  type        = string
+  default     = "OrganizationAccountAccessRole"
+}
+
 variable "cors_origins" {
   description = "Comma-separated browser origins allowed by the FastAPI CORS middleware."
   type        = string

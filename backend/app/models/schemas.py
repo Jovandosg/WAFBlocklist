@@ -12,7 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 DOMAIN_PATTERN = re.compile(r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}")
 MAX_ASNS = 100
-MAX_DOMAINS = 30
+# O WAF distribui os domínios em até 8 sets, com até 10 regex por set. A
+# compactação pode colocar vários domínios em uma regex; o planner aplica os
+# limites físicos de caracteres e regex por set.
+MAX_DOMAINS = 80
 CLOUDFRONT_REGION = "us-east-1"
 AWS_WAF_REGIONS = frozenset(get_session().get_available_regions("wafv2"))
 WafScope = Literal["CLOUDFRONT", "REGIONAL"]
