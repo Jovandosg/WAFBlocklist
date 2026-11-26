@@ -108,35 +108,36 @@ run "reject_wrong_management_account" {
   expect_failures = [aws_lambda_function.api]
 }
 
-run "alb_lambda_integration" {
+run "private_api_gateway" {
   command = plan
 
   module {
-    source = "./modules/alb_lambda"
+    source = "./modules/api_gateway"
   }
 
   variables {
-    name_prefix            = "wafblocklist-dev"
-    listener_arn           = "arn:aws:elasticloadbalancing:us-east-1:588361999793:listener/app/existing/abc/def"
-    listener_rule_priority = 100
-    lambda_function_name   = "wafblocklist-dev-api"
-    lambda_alias_arn       = "arn:aws:lambda:us-east-1:588361999793:function:wafblocklist-dev-api:live"
-    lambda_qualifier       = "live"
+    name_prefix          = "wafblocklist-dev"
+    aws_region           = "us-east-1"
+    vpc_endpoint_ids     = ["vpce-0123456789abcdef0"]
+    log_retention_days   = 30
+    lambda_function_name = "wafblocklist-dev-api"
+    lambda_invoke_arn    = "arn:aws:lambda:us-east-1:588361999793:function:wafblocklist-dev-api"
+    lambda_alias_name    = "live"
   }
 
   assert {
-    condition     = aws_lb_target_group.api.target_type == "lambda"
-    error_message = "The existing ALB must use a Lambda target group."
+    condition     = contains(aws_api_gateway_rest_api.private.endpoint_configuration[0].types, "PRIVATE")
+    error_message = "The API Gateway must use a private endpoint."
   }
 
   assert {
-    condition     = contains(flatten([for condition in aws_lb_listener_rule.api.condition : [for pattern in condition.path_pattern : pattern.values]]), "/api/*")
-    error_message = "The existing ALB must route /api/* to the Lambda target group."
+    condition     = strcontains(aws_api_gateway_rest_api.private.policy, "vpce-0123456789abcdef0")
+    error_message = "The private API policy must be restricted to the VPC endpoint."
   }
 
   assert {
-    condition     = aws_lambda_permission.alb.source_account == "588361999793"
-    error_message = "ALB Lambda permission must be restricted to the source account."
+    condition     = aws_lambda_permission.api_gateway.principal == "apigateway.amazonaws.com"
+    error_message = "The Lambda permission must be restricted to API Gateway."
   }
 }
 

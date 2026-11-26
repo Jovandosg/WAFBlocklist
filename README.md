@@ -98,7 +98,7 @@ A suíte cobre a normalização unitária de IPv4, IPv6, CIDR e URL/domínio, o 
 
 ## Provisionamento AWS com Terraform
 
-O diretório [`infra/`](infra/) provisiona a API FastAPI como Lambda Python 3.12 atrás de um **ALB existente**, além de tabela DynamoDB de auditoria, filas SQS, Step Functions e, opcionalmente, frontend React em S3 privado servido pelo CloudFront com OAC. Consulte [`infra/README.md`](infra/README.md) para o fluxo completo de `build`, `terraform init`, `plan` e `apply`.
+O diretório [`infra/`](infra/) provisiona a API FastAPI como Lambda Python 3.12 atrás de um **API Gateway REST privado**, protegido por Interface VPC Endpoint, além de tabela DynamoDB de auditoria, filas SQS, Step Functions e frontend React em S3 privado servido pelo CloudFront com OAC. Consulte [`infra/README.md`](infra/README.md) e [`docs/architecture-private-api-gateway.md`](docs/architecture-private-api-gateway.md).
 
 ```bash
 cp infra/terraform.tfvars.example infra/terraform.tfvars
@@ -107,14 +107,14 @@ terraform -chdir=infra init
 terraform -chdir=infra plan
 ```
 
-Para a arquitetura e as políticas cross-account, consulte [`docs/terraform-infrastructure-strategy.md`](docs/terraform-infrastructure-strategy.md), [`docs/architecture-s3-alb-lambda-options.md`](docs/architecture-s3-alb-lambda-options.md) e [`docs/iam-cross-account-security.md`](docs/iam-cross-account-security.md).
+Para a arquitetura vigente e as políticas cross-account, consulte [`docs/architecture-private-api-gateway.md`](docs/architecture-private-api-gateway.md), [`docs/terraform-infrastructure-strategy.md`](docs/terraform-infrastructure-strategy.md) e [`docs/iam-cross-account-security.md`](docs/iam-cross-account-security.md). O documento [`docs/architecture-s3-alb-lambda-options.md`](docs/architecture-s3-alb-lambda-options.md) permanece como análise histórica da alternativa ALB.
 
 ## Arquitetura atual
 
-- Frontend: S3 privado + CloudFront OAC; o comportamento `/api/*` pode usar o ALB existente como origin HTTPS.
-- API curta: ALB `/api/*` → target group Lambda → FastAPI/Mangum.
+- Frontend: S3 privado + CloudFront OAC, sem origin de API público.
+- API curta: rede corporativa/VPN → Interface VPC Endpoint → API Gateway REST privado → Lambda FastAPI/Mangum.
 - Consulta multi-conta: `request_id` + DynamoDB + Step Functions/SQS, com worker read-only por conta.
 - Bloqueio: plano separado, aprovação explícita, auditoria de ator e executor mutável fora do endpoint público. O executor permanece `dry-run` até a role de escrita ser validada.
 - Auditoria: eventos estruturados no DynamoDB, logs operacionais no CloudWatch e chamadas efetivas AWS rastreáveis pelo CloudTrail/STS `SourceIdentity`.
 
-O ALB deve autenticar o usuário por OIDC/Cognito ou por um mecanismo corporativo equivalente. Em produção, defina `REQUIRE_AUTH=true`; a API registra os headers de identidade encaminhados pelo ALB e não aceita o usuário informado pelo frontend como prova de autoria.
+O perímetro corporativo ou um authorizer do API Gateway deve autenticar o usuário. Em produção, defina `REQUIRE_AUTH=true`; a API registra os headers de identidade encaminhados pelo mecanismo autenticador e não aceita o usuário informado pelo frontend como prova de autoria. O navegador precisa estar conectado à rede que alcança o VPC Endpoint privado.

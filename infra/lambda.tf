@@ -13,15 +13,3 @@ module "lambda" {
   log_retention_days          = var.log_retention_days
   audit_table_name            = aws_dynamodb_table.audit.name
 }
-
-module "alb_lambda" {
-  count  = var.existing_alb_listener_arn == "" ? 0 : 1
-  source = "./modules/alb_lambda"
-
-  name_prefix            = local.name_prefix
-  listener_arn           = var.existing_alb_listener_arn
-  listener_rule_priority = var.alb_listener_rule_priority
-  lambda_function_name   = module.lambda.function_name
-  lambda_alias_arn       = module.lambda.alias_arn
-  lambda_qualifier       = module.lambda.alias_name
-}

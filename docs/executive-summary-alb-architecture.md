@@ -1,10 +1,12 @@
-# Resumo executivo — Refatoração da arquitetura WAFBlocklist
+# Resumo executivo — Refatoração da arquitetura WAFBlocklist (histórico ALB)
+
+> **Atualização:** a decisão vigente substitui o ALB por API Gateway REST privado + Lambda. Consulte [`architecture-private-api-gateway.md`](architecture-private-api-gateway.md) e [`infra/README.md`](../infra/README.md) para a topologia atual. As referências ao ALB neste documento são históricas.
 
 **Documento para aprovação da gestão**
 **Projeto:** WAFBlocklist
 **Repositório:** `Jovandosg/WAFBlocklist`
 **Data:** 19 de novembro de 2026
-**Decisão solicitada:** aprovar a migração do caminho de API Gateway para o ALB existente e a separação entre consulta, aprovação, execução e auditoria.
+**Decisão histórica:** aprovar a migração do caminho de API Gateway para o ALB existente e a separação entre consulta, aprovação, execução e auditoria.
 
 ## 1. Objetivo da mudança
 
@@ -275,4 +277,3 @@ Solicita-se à gestão aprovar:
 ## Conclusão
 
 A alternativa A atende ao requisito de reutilizar o ALB existente sem perder as vantagens de uma arquitetura serverless. Ela transforma uma operação manual e potencialmente arriscada em um processo controlado: consultar, planejar, aprovar, executar e auditar. A principal decisão de segurança é manter o executor mutável separado e desabilitado até que a identidade, a aprovação e as permissões cross-account estejam comprovadas em staging.
-

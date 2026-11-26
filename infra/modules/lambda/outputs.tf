@@ -9,7 +9,7 @@ output "invoke_arn" {
 }
 
 output "alias_arn" {
-  description = "ARN do alias live registrado no ALB."
+  description = "ARN do alias live usado pela integração HTTP."
   value       = aws_lambda_alias.live.arn
 }
 

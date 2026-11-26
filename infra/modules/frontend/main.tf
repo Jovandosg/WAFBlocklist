@@ -1,9 +1,5 @@
 variable "name_prefix" { type = string }
 variable "frontend_source_path" { type = string }
-variable "alb_dns_name" {
-  type    = string
-  default = ""
-}
 variable "price_class" {
   type    = string
   default = "PriceClass_100"
@@ -70,20 +66,6 @@ resource "aws_cloudfront_distribution" "frontend" {
     origin_access_control_id = aws_cloudfront_origin_access_control.frontend.id
   }
 
-  dynamic "origin" {
-    for_each = var.alb_dns_name == "" ? [] : [var.alb_dns_name]
-    content {
-      domain_name = origin.value
-      origin_id   = "alb-api"
-      custom_origin_config {
-        http_port              = 80
-        https_port             = 443
-        origin_protocol_policy = "https-only"
-        origin_ssl_protocols   = ["TLSv1.2"]
-      }
-    }
-  }
-
   default_cache_behavior {
     target_origin_id       = "s3-frontend"
     viewer_protocol_policy = "redirect-to-https"
@@ -93,26 +75,6 @@ resource "aws_cloudfront_distribution" "frontend" {
     forwarded_values {
       query_string = false
       cookies { forward = "none" }
-    }
-  }
-
-  dynamic "ordered_cache_behavior" {
-    for_each = var.alb_dns_name == "" ? [] : [1]
-    content {
-      path_pattern           = "/api/*"
-      target_origin_id       = "alb-api"
-      viewer_protocol_policy = "https-only"
-      allowed_methods        = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
-      cached_methods         = ["GET", "HEAD", "OPTIONS"]
-      compress               = true
-      forwarded_values {
-        query_string = true
-        headers      = ["Authorization", "Content-Type", "Origin", "X-Amz-Date", "X-Amz-Security-Token", "X-Amz-User-Agent"]
-        cookies { forward = "all" }
-      }
-      min_ttl     = 0
-      default_ttl = 0
-      max_ttl     = 0
     }
   }
 

@@ -1,6 +1,11 @@
-output "alb_listener_rule_arn" {
-  description = "Regra /api/* instalada no listener ALB existente."
-  value       = var.existing_alb_listener_arn == "" ? null : module.alb_lambda[0].listener_rule_arn
+output "private_api_endpoint" {
+  description = "Private REST API invoke URL, reachable through the configured VPC endpoint."
+  value       = length(var.api_gateway_vpc_endpoint_ids) > 0 ? module.api_gateway[0].api_endpoint : null
+}
+
+output "private_api_id" {
+  description = "Private REST API identifier."
+  value       = length(var.api_gateway_vpc_endpoint_ids) > 0 ? module.api_gateway[0].api_id : null
 }
 
 output "frontend_distribution_domain_name" {

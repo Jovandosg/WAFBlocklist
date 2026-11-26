@@ -1,0 +1,24 @@
+flowchart LR
+    U[Usuário corporativo\nVPN / rede autorizada] --> VPCE[Interface VPC Endpoint\nexecute-api]
+    VPCE --> APIGW[API Gateway REST\nPRIVATE + resource policy]
+    APIGW --> LAMBDA[Lambda FastAPI\nMangum / alias live]
+    LAMBDA --> DDB[(DynamoDB\nAuditoria)]
+    LAMBDA --> SFN[Step Functions\nworkflow aprovado]
+    SFN --> SQS[SQS + DLQ\ncoleta assíncrona]
+    SFN --> EXEC[Lambda executor\nWAF dry-run/apply controlado]
+    EXEC --> WAF[AWS WAFv2 / CloudFront\nIP Sets, Regex Sets, Rule Group]
+    S3[S3 privado] --> CF[CloudFront\nOAC / frontend estático]
+    U --> CF
+    CF -. VITE_API_BASE_URL\nchamada privada pelo navegador .-> APIGW
+    CT[CloudTrail + CloudWatch] -.-> APIGW
+    CT -.-> LAMBDA
+    CT -.-> EXEC
+
+    classDef edge fill:#dbeafe,stroke:#2563eb,color:#111827;
+    classDef compute fill:#dcfce7,stroke:#16a34a,color:#111827;
+    classDef data fill:#fef3c7,stroke:#d97706,color:#111827;
+    classDef security fill:#fee2e2,stroke:#dc2626,color:#111827;
+    class U,VPCE,APIGW,CF,S3 edge;
+    class LAMBDA,SFN,SQS,EXEC compute;
+    class DDB,WAF data;
+    class CT security;

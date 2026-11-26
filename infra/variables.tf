@@ -106,22 +106,15 @@ variable "tags" {
   default     = {}
 }
 
-variable "existing_alb_listener_arn" {
-  description = "ARN do listener HTTPS do ALB existente; vazio desabilita a regra até o ARN ser informado."
-  type        = string
-  default     = ""
-}
+variable "api_gateway_vpc_endpoint_ids" {
+  description = "Interface VPC endpoint IDs used to access the private REST API. Empty disables the API module for local-only plans."
+  type        = list(string)
+  default     = []
 
-variable "existing_alb_dns_name" {
-  description = "DNS do ALB existente usado como origin /api no CloudFront."
-  type        = string
-  default     = ""
-}
-
-variable "alb_listener_rule_priority" {
-  description = "Prioridade livre da regra /api/* no listener existente."
-  type        = number
-  default     = 100
+  validation {
+    condition     = alltrue([for id in var.api_gateway_vpc_endpoint_ids : can(regex("^vpce-[a-f0-9]+$", id))])
+    error_message = "api_gateway_vpc_endpoint_ids must contain valid vpce-* IDs."
+  }
 }
 
 variable "enable_frontend_cloudfront" {
@@ -137,7 +130,7 @@ variable "frontend_source_path" {
 }
 
 variable "require_auth" {
-  description = "Exige identidade OIDC encaminhada pelo ALB antes de criar/aprovar planos."
+  description = "Exige identidade autenticada pelo perímetro corporativo antes de criar/aprovar planos."
   type        = bool
   default     = true
 }

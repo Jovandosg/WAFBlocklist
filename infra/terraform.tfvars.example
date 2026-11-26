@@ -13,12 +13,11 @@ lambda_memory_size = 512
 lambda_reserved_concurrency = 10
 log_retention_days = 30
 
-# ALB existente: informe o ARN do listener HTTPS e a prioridade livre.
-existing_alb_listener_arn  = ""
-existing_alb_dns_name      = ""
-alb_listener_rule_priority = 100
+# API Gateway REST privado: informe o(s) Interface VPC Endpoint(s) existentes.
+# O endpoint precisa ser com.amazonaws.<region>.execute-api.
+api_gateway_vpc_endpoint_ids = ["vpce-0123456789abcdef0"]
 
-# Ative após gerar frontend/dist e confirmar o DNS/certificado do ALB.
+# Ative após gerar frontend/dist e confirmar a conectividade corporativa ao VPC Endpoint.
 enable_frontend_cloudfront = false
 frontend_source_path        = "../frontend/dist"
 

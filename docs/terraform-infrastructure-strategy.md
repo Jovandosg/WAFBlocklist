@@ -1,19 +1,22 @@
 # Estratégia de infraestrutura como código com Terraform
 
-## Decisão arquitetural
+## Decisão arquitetural vigente
 
-O API Gateway não faz parte do novo caminho da aplicação. O projeto utilizará um **ALB existente** para encaminhar `/api/*` para uma Lambda FastAPI. O frontend será publicado em um bucket S3 privado, acessado pelo CloudFront por OAC.
+A decisão vigente substitui o ALB por um **API Gateway REST privado**, integrado diretamente à Lambda FastAPI e protegido por Interface VPC Endpoint. O frontend continua em S3 privado + CloudFront OAC, mas o CloudFront serve somente conteúdo estático; o navegador chama `VITE_API_BASE_URL` a partir de uma rede corporativa com acesso ao endpoint privado. Veja o detalhamento em [`architecture-private-api-gateway.md`](architecture-private-api-gateway.md).
+
+O restante deste documento contém a análise histórica da alternativa ALB e não deve ser usado como instrução de deploy. Para provisionamento atual, use [`infra/README.md`](../infra/README.md).
 
 ```text
-CloudFront
-  ├── /*     -> S3 privado/OAC -> React
-  └── /api/* -> ALB existente HTTPS
-                    -> target group Lambda
-                         -> FastAPI/Mangum
-                              |
-                              +-> consulta curta read-only
-                              +-> cria request_id/plan_id
-                              +-> Step Functions/SQS
+Usuário corporativo / VPN
+  -> Interface VPC Endpoint execute-api
+    -> API Gateway REST PRIVATE
+      -> Lambda FastAPI/Mangum
+           |
+           +-> consulta curta read-only
+           +-> cria request_id/plan_id
+           +-> Step Functions/SQS
+
+CloudFront -> S3 privado/OAC -> React
 
 Step Functions/SQS
   +-> collect-account: STS + WAFv2/CloudFront read-only
