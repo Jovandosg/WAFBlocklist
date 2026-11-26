@@ -28,6 +28,8 @@ code, .eyebrow, .field-count, .limit-note, .topbar-status, .dry-run-badge, .rail
 .target-input-wrap { display: flex; align-items: center; gap: 9px; flex: 1; padding: 0 12px; border:1px solid light-dark(#c4dce1, #2b515a); background:light-dark(#fff6dd, #30291b); color:light-dark(#21697a, #62c7d7); }
 .target-input-wrap input { width: 100%; min-height: 39px; border:0; outline: 0; background:transparent; color:var(--ink); font-size: 12px; }
 .target-input-wrap input::placeholder { color:light-dark(#708990, #91a8af); }
+.query-group + .query-group { margin-top: 10px; }
+.query-target { display: block; margin: 6px 0 2px; font-size: 10px; color:light-dark(#21697a, #62c7d7); }
 .button-target { min-height: 39px; background:light-dark(#0e6071, #176878); color:light-dark(#ffffff, #ffffff); white-space: nowrap; }
 .button-target:hover { background:light-dark(#0a4050, #123d48); }
 .button-target:disabled { opacity: .65; cursor: wait; }

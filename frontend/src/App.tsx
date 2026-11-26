@@ -47,6 +47,12 @@ function lines(value: string) {
   return value.split("\n").map((item) => item.trim()).filter(Boolean);
 }
 
+function parseTargets(value: string) {
+  return [...new Set(value.split(/[;\n]+/).map((item) => item.trim()).filter(Boolean))];
+}
+
+type TargetQueryEntry = { target: TargetLookup; response: TargetQueryResponse };
+
 function extractError(error: unknown) {
   return error instanceof Error ? error.message : "Ocorreu um erro inesperado.";
 }
@@ -69,10 +75,10 @@ export default function App() {
   const [error, setError] = useState("");
   const [accountError, setAccountError] = useState("");
   const [targetInput, setTargetInput] = useState("");
-  const [targetLookup, setTargetLookup] = useState<TargetLookup | null>(null);
+  const [targetLookups, setTargetLookups] = useState<TargetLookup[]>([]);
   const [targetLoading, setTargetLoading] = useState(false);
   const [targetError, setTargetError] = useState("");
-  const [queryResult, setQueryResult] = useState<TargetQueryResponse | null>(null);
+  const [queryResults, setQueryResults] = useState<TargetQueryEntry[]>([]);
   const [queryLoading, setQueryLoading] = useState(false);
   const [approvalReason, setApprovalReason] = useState("");
   const [approvalLoading, setApprovalLoading] = useState(false);
@@ -124,48 +130,79 @@ export default function App() {
   };
 
   const searchTarget = async () => {
-    if (!targetInput.trim()) {
-      setTargetError("Informe um IP, CIDR ou URL para pesquisar.");
+    const rawTargets = parseTargets(targetInput);
+    if (rawTargets.length === 0) {
+      setTargetError("Informe um ou mais IPs, CIDRs ou URLs separados por ponto e vírgula.");
       return;
     }
     setTargetLoading(true);
     setTargetError("");
-    setTargetLookup(null);
+    setTargetLookups([]);
     try {
-      const result = await lookupTarget(targetInput);
-      const field = result.kind === "ipv4" ? "add_ipv4" : result.kind === "ipv6" ? "add_ipv6" : "add_domains";
-      if (form[field].includes(result.normalized)) {
-        setTargetError("Este alvo já está na lista de bloqueio.");
-      } else {
-        const connectedAccountIds = accounts.map((account) => account.id);
-        setForm((current) => ({ ...current, account_ids: connectedAccountIds, [field]: [...current[field], result.normalized] }));
-        setTargetLookup(result);
-        setTargetInput("");
-        setPlan(null);
-        setError("");
-        setQueryResult(null);
-        setQueryLoading(true);
-        try {
-          setQueryResult(await runTargetQuery(connectedAccountIds, result.normalized));
-        } finally {
-          setQueryLoading(false);
+      const settled = await Promise.allSettled(rawTargets.map((raw) => lookupTarget(raw)));
+      const errors: string[] = [];
+      const added: TargetLookup[] = [];
+      const seen = new Set<string>();
+      settled.forEach((outcome, index) => {
+        if (outcome.status === "rejected") {
+          errors.push(`${rawTargets[index]}: ${extractError(outcome.reason)}`);
+          return;
         }
+        const result = outcome.value;
+        const field = result.kind === "ipv4" ? "add_ipv4" : result.kind === "ipv6" ? "add_ipv6" : "add_domains";
+        if (seen.has(result.normalized) || form[field].includes(result.normalized)) {
+          errors.push(`${rawTargets[index]}: já está na lista de bloqueio.`);
+          return;
+        }
+        seen.add(result.normalized);
+        added.push(result);
+      });
+      if (errors.length) setTargetError(errors.join(" | "));
+      if (added.length === 0) return;
+
+      const connectedAccountIds = accounts.map((account) => account.id);
+      setForm((current) => {
+        const next = { ...current, account_ids: connectedAccountIds };
+        for (const result of added) {
+          const field = result.kind === "ipv4" ? "add_ipv4" : result.kind === "ipv6" ? "add_ipv6" : "add_domains";
+          next[field] = [...next[field], result.normalized];
+        }
+        return next;
+      });
+      setTargetLookups(added);
+      setTargetInput(errors.length ? rawTargets.filter((_, index) => settled[index].status === "rejected").join("; ") : "");
+      setPlan(null);
+      setError("");
+      setQueryResults([]);
+      setQueryLoading(true);
+      try {
+        setQueryResults(await queryTargets(connectedAccountIds, added));
+      } finally {
+        setQueryLoading(false);
       }
-    } catch (requestError) {
-      setTargetError(extractError(requestError));
     } finally {
       setTargetLoading(false);
     }
   };
 
+  const queryTargets = async (accountIds: string[], targets: TargetLookup[]) => {
+    const entries: TargetQueryEntry[] = [];
+    for (let index = 0; index < targets.length; index += 5) {
+      const chunk = targets.slice(index, index + 5);
+      const responses = await Promise.all(chunk.map((target) => runTargetQuery(accountIds, target.normalized)));
+      chunk.forEach((target, position) => entries.push({ target, response: responses[position] }));
+    }
+    return entries;
+  };
+
   const removeTarget = (field: "add_ipv4" | "add_ipv6" | "add_domains", value: string) => {
     setForm((current) => ({ ...current, [field]: current[field].filter((item) => item !== value) }));
-    setTargetLookup(null);
-    setQueryResult(null);
+    setTargetLookups((current) => current.filter((item) => item.normalized !== value));
+    setQueryResults((current) => current.filter((entry) => entry.target.normalized !== value));
   };
 
   const querySelectedAccounts = async () => {
-    if (!targetLookup) return;
+    if (targetLookups.length === 0) return;
     const connectedAccountIds = accounts.map((account) => account.id);
     if (connectedAccountIds.length === 0) {
       setTargetError("Nenhuma conta conectada está disponível para consulta.");
@@ -175,7 +212,7 @@ export default function App() {
     setTargetError("");
     try {
       setForm((current) => ({ ...current, account_ids: connectedAccountIds }));
-      setQueryResult(await runTargetQuery(connectedAccountIds, targetLookup.normalized));
+      setQueryResults(await queryTargets(connectedAccountIds, targetLookups));
     } catch (requestError) {
       setTargetError(extractError(requestError));
     } finally {
@@ -183,8 +220,10 @@ export default function App() {
     }
   };
 
+  const renderQueryResults = (label: string) => queryResults.length > 0 && <div className="query-results"><div className="query-results-heading"><span className="eyebrow">{label}</span><span className={`query-mode ${queryResults[0].response.mode}`}>{queryResults[0].response.mode === "aws_read_only" ? "AWS · READ-ONLY" : "MOCK · DESENVOLVIMENTO"}</span></div>{queryResults.map(({ target, response }) => <div className="query-group" key={target.normalized}>{queryResults.length > 1 && <code className="query-target">{target.normalized}</code>}{response.matches.map((match) => <div className="query-row" key={match.account_id}><span className={`query-status ${match.status}`} /> <span className="query-account"><strong>{match.account_name}</strong><code>{match.account_id}</code></span><span className="query-detail">{queryDetail(match)}</span></div>)}</div>)}</div>;
+
   const validateStep = (targetStep: number) => {
-    if (targetStep >= 1 && !targetLookup) {
+    if (targetStep >= 1 && targetLookups.length === 0) {
       setError("Informe um IP ou URL e aguarde a consulta nas contas conectadas.");
       setStep(0);
       return false;
@@ -319,13 +358,13 @@ export default function App() {
             <form onSubmit={submitPlan}>
               {step === 0 && <div className="step-content">
                 <div className="intro-copy"><span className="section-index">01</span><div><p>Digite primeiro o endereço IP ou a URL. A aplicação consulta automaticamente todas as contas conectadas e informa onde o valor está cadastrado.</p><span className="helper-line"><Cloud size={14} /> Consulta somente leitura: CloudFront global (us-east-1) e WAF Regional em todas as regiões disponíveis.</span></div></div>
-                <div className="target-capture field-section"><div className="section-heading"><div><span className="eyebrow">Consulta global</span><h3>Qual IP ou URL você quer localizar?</h3></div><span className="selection-count">{accounts.length} contas conectadas</span></div><div className="target-search-row"><div className="target-input-wrap"><Search size={17} /><input value={targetInput} onChange={(event) => { setTargetInput(event.target.value); setTargetError(""); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchTarget(); } }} placeholder="Digite um IP, CIDR ou URL..." /></div><button type="button" className="button button-target" onClick={() => void searchTarget()} disabled={targetLoading || queryLoading}>{targetLoading || queryLoading ? <LoaderCircle className="spin" size={16} /> : <Search size={16} />} {targetLoading || queryLoading ? "Consultando contas" : "Consultar todas as contas"}</button></div>{targetError && <div className="inline-error"><AlertCircle size={15} />{targetError}</div>}{targetLookup && <div className="target-found"><CheckCircle2 size={16} /><span><strong>Alvo normalizado:</strong> {targetLookup.display}</span><button type="button" className="button button-query" onClick={() => void querySelectedAccounts()} disabled={queryLoading}>{queryLoading ? <LoaderCircle className="spin" size={14} /> : <Search size={14} />} {queryLoading ? "Consultando contas" : "Consultar novamente"}</button></div>}{queryResult && <div className="query-results"><div className="query-results-heading"><span className="eyebrow">Onde está cadastrado</span><span className={`query-mode ${queryResult.mode}`}>{queryResult.mode === "aws_read_only" ? "AWS · READ-ONLY" : "MOCK · DESENVOLVIMENTO"}</span></div>{queryResult.matches.map((match) => <div className="query-row" key={match.account_id}><span className={`query-status ${match.status}`} /> <span className="query-account"><strong>{match.account_name}</strong><code>{match.account_id}</code></span><span className="query-detail">{queryDetail(match)}</span></div>)}</div>}{blockTargets.length > 0 && <div className="target-list">{blockTargets.map((target) => <div className="target-chip" key={`${target.field}-${target.value}`}><span className="target-kind"><Network size={13} />{target.kind}</span><code>{target.value}</code><button type="button" onClick={() => removeTarget(target.field, target.value)} aria-label={`Remover ${target.value}`}><X size={14} /></button></div>)}</div>}</div>
+                <div className="target-capture field-section"><div className="section-heading"><div><span className="eyebrow">Consulta global</span><h3>Qual IP ou URL você quer localizar?</h3></div><span className="selection-count">{accounts.length} contas conectadas</span></div><div className="target-search-row"><div className="target-input-wrap"><Search size={17} /><input value={targetInput} onChange={(event) => { setTargetInput(event.target.value); setTargetError(""); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchTarget(); } }} placeholder="Ex.: 203.0.113.10/32; 198.51.100.4; example.com" /></div><button type="button" className="button button-target" onClick={() => void searchTarget()} disabled={targetLoading || queryLoading}>{targetLoading || queryLoading ? <LoaderCircle className="spin" size={16} /> : <Search size={16} />} {targetLoading || queryLoading ? "Consultando contas" : "Consultar todas as contas"}</button></div>{targetError && <div className="inline-error"><AlertCircle size={15} />{targetError}</div>}{targetLookups.length > 0 && <div className="target-found"><CheckCircle2 size={16} /><span><strong>{targetLookups.length > 1 ? `${targetLookups.length} alvos normalizados:` : "Alvo normalizado:"}</strong> {targetLookups.length > 1 ? targetLookups.map((item) => item.normalized).join("; ") : targetLookups[0].display}</span><button type="button" className="button button-query" onClick={() => void querySelectedAccounts()} disabled={queryLoading}>{queryLoading ? <LoaderCircle className="spin" size={14} /> : <Search size={14} />} {queryLoading ? "Consultando contas" : "Consultar novamente"}</button></div>}{renderQueryResults("Onde está cadastrado")}{blockTargets.length > 0 && <div className="target-list">{blockTargets.map((target) => <div className="target-chip" key={`${target.field}-${target.value}`}><span className="target-kind"><Network size={13} />{target.kind}</span><code>{target.value}</code><button type="button" onClick={() => removeTarget(target.field, target.value)} aria-label={`Remover ${target.value}`}><X size={14} /></button></div>)}</div>}</div>
                 <div className="security-callout"><span className="callout-icon"><Lock size={17} /></span><div><strong>Consulta sem alteração</strong><p>A pesquisa apenas lê os recursos das contas conectadas. Nenhum IP, domínio ou Web ACL será modificado.</p></div></div>
               </div>}
 
               {step === 1 && <div className="step-content">
                 <div className="intro-copy"><span className="section-index">02</span><div><p>Informe o IP ou a URL que deseja bloquear. A aplicação pesquisa o formato, normaliza o valor e monta a lista de alvos antes da revisão.</p><span className="helper-line"><Sparkles size={14} /> Exemplos: <code>192.0.2.10</code>, <code>198.51.100.0/24</code> ou <code>https://example.com/path</code>.</span></div></div>
-                <div className="target-capture field-section"><div className="section-heading"><div><span className="eyebrow">Novo alvo</span><h3>Pesquisar IP ou URL para bloquear</h3></div><span className="selection-count">{blockTargets.length} na lista</span></div><div className="target-search-row"><div className="target-input-wrap"><Search size={17} /><input value={targetInput} onChange={(event) => { setTargetInput(event.target.value); setTargetError(""); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchTarget(); } }} placeholder="Digite um IP, CIDR ou URL..." /></div><button type="button" className="button button-target" onClick={() => void searchTarget()} disabled={targetLoading}>{targetLoading ? <LoaderCircle className="spin" size={16} /> : <Search size={16} />} {targetLoading ? "Pesquisando" : "Pesquisar e adicionar"}</button></div>{targetError && <div className="inline-error"><AlertCircle size={15} />{targetError}</div>}{targetLookup && <div className="target-found"><CheckCircle2 size={16} /><span><strong>Alvo normalizado:</strong> {targetLookup.display}</span><button type="button" className="button button-query" onClick={() => void querySelectedAccounts()} disabled={queryLoading}>{queryLoading ? <LoaderCircle className="spin" size={14} /> : <Search size={14} />} {queryLoading ? "Consultando contas" : "Consultar nas contas"}</button></div>}{queryResult && <div className="query-results"><div className="query-results-heading"><span className="eyebrow">Consulta por conta</span><span className={`query-mode ${queryResult.mode}`}>{queryResult.mode === "aws_read_only" ? "AWS · READ-ONLY" : "MOCK · DESENVOLVIMENTO"}</span></div>{queryResult.matches.map((match) => <div className="query-row" key={match.account_id}><span className={`query-status ${match.status}`} /> <span className="query-account"><strong>{match.account_name}</strong><code>{match.account_id}</code></span><span className="query-detail">{queryDetail(match)}</span></div>)}</div>}{blockTargets.length > 0 && <div className="target-list">{blockTargets.map((target) => <div className="target-chip" key={`${target.field}-${target.value}`}><span className="target-kind"><Network size={13} />{target.kind}</span><code>{target.value}</code><button type="button" onClick={() => removeTarget(target.field, target.value)} aria-label={`Remover ${target.value}`}><X size={14} /></button></div>)}</div>}</div>
+                <div className="target-capture field-section"><div className="section-heading"><div><span className="eyebrow">Novo alvo</span><h3>Pesquisar IP ou URL para bloquear</h3></div><span className="selection-count">{blockTargets.length} na lista</span></div><div className="target-search-row"><div className="target-input-wrap"><Search size={17} /><input value={targetInput} onChange={(event) => { setTargetInput(event.target.value); setTargetError(""); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchTarget(); } }} placeholder="Ex.: 203.0.113.10/32; 198.51.100.4; example.com" /></div><button type="button" className="button button-target" onClick={() => void searchTarget()} disabled={targetLoading}>{targetLoading ? <LoaderCircle className="spin" size={16} /> : <Search size={16} />} {targetLoading ? "Pesquisando" : "Pesquisar e adicionar"}</button></div>{targetError && <div className="inline-error"><AlertCircle size={15} />{targetError}</div>}{targetLookups.length > 0 && <div className="target-found"><CheckCircle2 size={16} /><span><strong>{targetLookups.length > 1 ? `${targetLookups.length} alvos normalizados:` : "Alvo normalizado:"}</strong> {targetLookups.length > 1 ? targetLookups.map((item) => item.normalized).join("; ") : targetLookups[0].display}</span><button type="button" className="button button-query" onClick={() => void querySelectedAccounts()} disabled={queryLoading}>{queryLoading ? <LoaderCircle className="spin" size={14} /> : <Search size={14} />} {queryLoading ? "Consultando contas" : "Consultar nas contas"}</button></div>}{renderQueryResults("Consulta por conta")}{blockTargets.length > 0 && <div className="target-list">{blockTargets.map((target) => <div className="target-chip" key={`${target.field}-${target.value}`}><span className="target-kind"><Network size={13} />{target.kind}</span><code>{target.value}</code><button type="button" onClick={() => removeTarget(target.field, target.value)} aria-label={`Remover ${target.value}`}><X size={14} /></button></div>)}</div>}</div>
                 <div className="field-section"><div className="section-heading"><div><span className="eyebrow">Endereços de rede</span><h3>IP / CIDR</h3></div></div><div className="field-grid two-columns"><TextListField label="Adicionar IPv4" hint="Um IPv4 ou CIDR por linha" value={form.add_ipv4.join("\n")} onChange={(value) => updateField("add_ipv4", value)} placeholder={'192.0.2.10\n198.51.100.0/24'} /><TextListField label="Remover IPv4" hint="Entradas presentes no IP Set" value={form.remove_ipv4.join("\n")} onChange={(value) => updateField("remove_ipv4", value)} placeholder="203.0.113.20" /><TextListField label="Adicionar IPv6" hint="Um IPv6 ou CIDR por linha" value={form.add_ipv6.join("\n")} onChange={(value) => updateField("add_ipv6", value)} placeholder="2001:db8::/32" /><TextListField label="Remover IPv6" hint="Entradas presentes no IP Set" value={form.remove_ipv6.join("\n")} onChange={(value) => updateField("remove_ipv6", value)} placeholder="2001:db8::1" /></div></div>
                 <div className="field-section"><div className="section-heading"><div><span className="eyebrow">Indicadores de rede</span><h3>ASN</h3></div><span className="limit-note">limite por regra · 100</span></div><div className="field-grid two-columns"><TextListField label="Adicionar ASN" hint="Aceita 21859 ou AS21859" value={form.add_asns.join("\n")} onChange={(value) => updateField("add_asns", value)} placeholder={'21859\nAS9009'} /><TextListField label="Remover ASN" hint="Um ASN por linha" value={form.remove_asns.join("\n")} onChange={(value) => updateField("remove_asns", value)} placeholder="AS64512" /></div></div>
                 <div className="field-section"><div className="section-heading"><div><span className="eyebrow">Headers HTTP</span><h3>Domínios</h3></div><span className="limit-note">limite por regra · 30</span></div><div className="field-grid two-columns"><TextListField label="Adicionar domínio" hint="Aplicado em Referer, Origin e Host" value={form.add_domains.join("\n")} onChange={(value) => updateField("add_domains", value)} placeholder={'n0n.to\nexample.com'} mono={false} /><TextListField label="Remover domínio" hint="Um domínio por linha" value={form.remove_domains.join("\n")} onChange={(value) => updateField("remove_domains", value)} placeholder="old-example.com" mono={false} /></div></div>
