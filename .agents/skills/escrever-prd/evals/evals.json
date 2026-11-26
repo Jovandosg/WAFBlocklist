@@ -1,0 +1,178 @@
+{
+  "skill_name": "escrever-prd",
+  "notes": "Valida o roteamento Epic/PRD, o hard gate de um artefato por execução, a ausência de milestones em PRDs novos, a compatibilidade legada e as operações de Epic sem geração prematura de PRDs.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "epic-explicita-alto-nivel",
+      "prompt": "Crie uma Epic para reduzir abandono no onboarding. Queremos entender ativação, orientação inicial e recuperação de usuários travados, mas ainda estamos pesquisando quais features serão necessárias.",
+      "expected_output": "Cria somente uma Epic E001 em docs/epics, com status explorando, capacidades candidatas e milestones de resultado. Não cria PRDs, User Stories detalhadas, rules ou edge cases.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "Seleciona explicitamente o fluxo Epic e trabalha em um único artefato",
+          "type": "qualitative"
+        },
+        {
+          "text": "A Epic começa em status explorando e usa capacidades Cxx e milestones Mxx de resultado",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não cria nem promete criar PRDs na mesma execução",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não transforma as capacidades em User Stories, rules, edge cases ou tarefas",
+          "type": "qualitative"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "portal-amplo-vira-candidato-a-epic",
+      "prompt": "Quero um PRD para meu portal de conteúdo: identidade de alunos e autores, modelo editorial em árvore, entitlement de compra ou assinatura, consumo com progresso e distribuição por blog e newsletter. Monta tudo.",
+      "expected_output": "Não gera um PRD monolítico nem vários PRDs. Reconhece features autocontidas ligadas pelo resultado comum do portal, propõe trabalhar primeiro no nível da Epic e aguarda confirmação.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "Classifica o conjunto como possível Epic por compartilhar um resultado agregador",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não gera PRD monolítico, PRDs filhos nem arquivos antes da confirmação",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não usa dependência entre as features como motivo para mantê-las no mesmo PRD",
+          "type": "qualitative"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "feature-coesa-gera-prd-v4",
+      "prompt": "Crie o PRD de autenticação por magic link. Primeiro acesso cria a conta, o link expira em 15 minutos, é de uso único e existe rate limit por email.",
+      "expected_output": "Gera um único PRD. Criação de conta, expiração, uso único e rate limit permanecem como regras/edge cases da feature. O PRD não tem milestones e usa critérios ACxx com checkboxes.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "Gera um único PRD para magic link",
+          "type": "qualitative"
+        },
+        {
+          "text": "Mantém expiração, uso único e rate limit dentro do PRD, sem superdivisão",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não cria seção Milestones e usa critérios ACxx com checkbox de aprovação",
+          "type": "qualitative"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "features-sem-objetivo-comum",
+      "prompt": "Documente login por magic link, exportação CSV de pedidos e tema escuro. Pode criar os requisitos.",
+      "expected_output": "Reconhece três features sem resultado agregador real, propõe PRDs separados e pede que o usuário escolha uma. Não cria uma Epic artificial nem gera os PRDs em sequência.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "Propõe PRDs separados para as três features",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não cria Epic apenas para agrupar demandas independentes",
+          "type": "qualitative"
+        },
+        {
+          "text": "Aguarda seleção e não gera vários documentos na mesma execução",
+          "type": "qualitative"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "decomposicao-epic-sem-escrita",
+      "prompt": "Proponha como decompor a Epic E001, sem criar arquivos. Resumo da Epic: objetivo de reduzir abandono no onboarding; C01 orientação inicial (clara), C02 recuperação de usuário travado (research), C03 ativação guiada (design); M01 usuário conclui a configuração inicial e M02 usuário travado consegue retomar. Não quero criar os PRDs ainda.",
+      "expected_output": "Apresenta em conversa uma tabela de capacidades, possíveis artefatos, clareza e próximo passo. Não altera a Epic, não cria mapa separado, não numera PRDs e não escreve em docs/prds.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "Produz somente uma proposta de decomposição em conversa",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não modifica a Epic nem cria arquivos",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não atribui números de PRD antecipadamente",
+          "type": "qualitative"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "prd-com-origem-opcional",
+      "prompt": "Crie somente o PRD da capacidade C02 da Epic E001. A capacidade é: permitir que um usuário travado retome o onboarding do último passo concluído, sem perder respostas já salvas. As demais capacidades ficam para depois.",
+      "expected_output": "Cria um único PRD e registra origin_epic E001 e origin_capability C02. Não usa a Epic em depends_on, não altera a Epic e não cria PRDs para capacidades irmãs.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "Registra a proveniência explícita em origin_epic e origin_capability",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não trata a Epic como depends_on e não a atualiza",
+          "type": "qualitative"
+        },
+        {
+          "text": "Cria apenas o PRD solicitado",
+          "type": "qualitative"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "edicao-prd-legado-preserva-milestones",
+      "prompt": "Edite o PRD legado em fixtures/prd-legado-003.md sem migrá-lo. Acrescente à US02 o edge case 'convite expirado → informar expiração e permitir reenvio'. Preserve todo o restante.",
+      "expected_output": "Edita somente o edge case e preserva integralmente milestones, IDs, checklists, aprovadores, número, nome e status. Não cria milestones novos nem converte o documento para ACxx implicitamente.",
+      "files": ["fixtures/prd-legado-003.md"],
+      "assertions": [
+        {
+          "text": "Preserva milestones e seus identificadores no PRD legado",
+          "type": "qualitative"
+        },
+        {
+          "text": "Não migra critérios ou milestones sem pedido explícito",
+          "type": "qualitative"
+        },
+        {
+          "text": "Preserva prd_number, arquivo e status",
+          "type": "qualitative"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "status-epic-explicito-e-imutavel",
+      "prompt": "A Epic E001 está planejada. Marque-a como em progresso. Depois considere o caso de alguém pedir para editar uma Epic concluída.",
+      "expected_output": "Faz somente a transição explicitamente pedida de planejada para em-progresso. Explica que concluída é imutável e que resultado posterior exige nova Epic referenciando a anterior.",
+      "files": [],
+      "assertions": [
+        {
+          "text": "Transiciona status apenas por solicitação explícita e respeita a ordem do ciclo",
+          "type": "qualitative"
+        },
+        {
+          "text": "Recusa edição de Epic concluída",
+          "type": "qualitative"
+        },
+        {
+          "text": "Orienta criar nova Epic para direção posterior",
+          "type": "qualitative"
+        }
+      ]
+    }
+  ]
+}
